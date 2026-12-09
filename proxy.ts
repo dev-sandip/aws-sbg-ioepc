@@ -2,7 +2,7 @@ import { convexAuthNextjsProxy, nextjsProxyRedirect } from "./lib/ConvexAuth";
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
   const isAuthPage = ["/signin", "/signup"].includes(request.nextUrl.pathname);
-  const isPublicPage = ["/about", "/download", "/scan"].includes(
+  const isPublicPage = ["/about", "/download"].includes(
     request.nextUrl.pathname,
   );
   const authed = await isAuthenticated();
