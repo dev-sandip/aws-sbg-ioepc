@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 
 import {
   AlertCircle,
+  ArrowLeft,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -140,8 +141,7 @@ export default function ScannerPage() {
     } catch (err) {
       setScanResult({
         type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to verify QR code.",
+        message: err instanceof Error ? err.message : "Failed to verify code.",
       });
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
@@ -252,7 +252,7 @@ export default function ScannerPage() {
     );
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 px-4 py-5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -263,8 +263,10 @@ export default function ScannerPage() {
           </p>
         </div>
 
-        <Button variant="outline" size="sm">
-          <Link href="/participants">Participants</Link>
+        <Button variant="ghost" size="icon">
+          <Link href="/" aria-label="Back to dashboard">
+            <ArrowLeft />
+          </Link>
         </Button>
       </div>
 
@@ -368,7 +370,7 @@ export default function ScannerPage() {
             disabled={isProcessing || !!scanResult}
           >
             <Keyboard className="mr-1.5 h-3.5 w-3.5" />
-            Manual Code
+            Ticket ID
           </Button>
         </CardFooter>
       </Card>
@@ -377,10 +379,14 @@ export default function ScannerPage() {
       {showManual && (
         <form onSubmit={handleManualSubmit} className="flex gap-2">
           <Input
-            placeholder="Paste QR token..."
+            placeholder="Ticket ID, e.g. ACD-7K4M9Q"
             value={manualToken}
             onChange={(e) => setManualToken(e.target.value)}
-            className="text-sm"
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="h-11 font-mono text-base uppercase placeholder:normal-case"
             disabled={isProcessing || !!scanResult}
           />
 
@@ -506,8 +512,8 @@ export default function ScannerPage() {
                 </div>
               ) : scannedToken ? (
                 <p className="rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
-                  Participant details are unavailable. The QR code may be
-                  invalid.
+                  Participant details are unavailable. The QR code or ticket ID
+                  may be invalid.
                 </p>
               ) : null}
 

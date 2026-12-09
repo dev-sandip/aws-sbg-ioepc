@@ -1,8 +1,5 @@
 "use client";
 
-// Place at: components/ParticipantsManager.tsx
-// Needs: npx shadcn@latest add progress tabs checkbox
-
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
@@ -172,7 +169,7 @@ export function ParticipantsManager() {
       (p) => p.checkedInAt && !p.goodiesClaimedAt,
     ).length;
     const noRsvp = total - rsvp;
-    const missingQr = list.filter((p) => !p.qrToken).length;
+    const missingQr = list.filter((p) => !p.qrToken || !p.ticketId).length;
 
     const byInstitute = new Map<string, number>();
     for (const p of list) {
@@ -261,6 +258,7 @@ export function ParticipantsManager() {
       return (
         p.name.toLowerCase().includes(q) ||
         p.email.toLowerCase().includes(q) ||
+        (p.ticketId ?? "").toLowerCase().includes(q) ||
         (p.institute ?? "").toLowerCase().includes(q)
       );
     });
@@ -451,7 +449,7 @@ export function ParticipantsManager() {
                 value: insights.goodiesPending,
               },
               { label: "No RSVP", value: insights.noRsvp },
-              { label: "Missing QR token", value: insights.missingQr },
+              { label: "Missing QR / ticket ID", value: insights.missingQr },
             ].map((row) => (
               <div
                 key={row.label}
@@ -472,7 +470,7 @@ export function ParticipantsManager() {
                 onClick={() => backfillTokens()}
               >
                 <KeyRound />
-                Generate missing QR tokens
+                Generate missing QR / ticket IDs
               </Button>
             )}
           </CardContent>
@@ -544,7 +542,7 @@ export function ParticipantsManager() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, email, institute"
+              placeholder="Search name, email, ticket ID"
               className="h-10 pl-9 text-base md:text-sm"
             />
           </div>
@@ -603,6 +601,11 @@ export function ParticipantsManager() {
                       <p className="truncate text-xs text-muted-foreground">
                         {p.email}
                       </p>
+                      {p.ticketId && (
+                        <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          {p.ticketId}
+                        </p>
+                      )}
                     </div>
                     <Badge variant={p.rsvp ? "default" : "outline"}>
                       {p.rsvp ? "RSVP" : "No RSVP"}
@@ -668,6 +671,11 @@ export function ParticipantsManager() {
                       <p className="truncate text-xs text-muted-foreground">
                         {p.email}
                       </p>
+                      {p.ticketId && (
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {p.ticketId}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {p.institute || "—"}

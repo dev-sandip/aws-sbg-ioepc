@@ -1,7 +1,5 @@
 "use client";
 
-// Place at: components/PublicTicketLookup.tsx
-
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "convex/react";
@@ -219,7 +217,9 @@ export function PublicTicketLookup({
         attendeeName={ticket.name}
         institute={ticket.institute}
         ticketType={accessLabel(ticket.hasAccessTo)}
-        ticketId={`#${ticket.qrToken.slice(0, 8).toUpperCase()}`}
+        ticketId={
+          ticket.ticketId ?? `#${ticket.qrToken.slice(0, 8).toUpperCase()}`
+        }
         qrToken={ticket.qrToken}
         date="14"
         month="Jun"

@@ -19,7 +19,9 @@ export default defineSchema({
     checkedInAt: v.optional(v.number()),
     foodClaimedAt: v.optional(v.number()),
     goodiesClaimedAt: v.optional(v.number()),
+    ticketId: v.optional(v.string()),
   })
     .index("by_email", ["email"])
-    .index("by_qrToken", ["qrToken"]),
+    .index("by_qrToken", ["qrToken"])
+    .index("by_ticketId", ["ticketId"]),
 });

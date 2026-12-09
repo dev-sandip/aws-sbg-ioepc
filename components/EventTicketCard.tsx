@@ -1,7 +1,5 @@
 "use client";
 
-// Place at: components/EventTicketCard.tsx
-
 import {
   forwardRef,
   useImperativeHandle,
@@ -166,7 +164,10 @@ export const EventTicketCard = forwardRef<HTMLDivElement, EventTicketCardProps>(
             {/* Bottom: ticket id, access, QR */}
             <div className="mt-3 flex items-end justify-between gap-2 border-t border-neutral-200/80 pt-3">
               <div className="min-w-0">
-                <span className="block truncate font-mono text-[10px] text-neutral-400">
+                <span className="block text-[9px] tracking-wider text-neutral-400 uppercase">
+                  Ticket ID
+                </span>
+                <span className="block truncate font-mono text-xs font-semibold tracking-wider text-neutral-900">
                   {ticketId}
                 </span>
                 <span className="mt-0.5 inline-block max-w-full truncate rounded-full bg-[#232F3E] px-2.5 py-0.5 text-[10px] font-semibold text-white">

@@ -1,7 +1,5 @@
 "use client";
 
-// Place at: components/ParticipantQr.tsx
-
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
@@ -69,11 +67,11 @@ export function ParticipantQr({
   });
   const generateQrToken = useMutation(api.participants.generateQrToken);
 
-  const [copied, setCopied] = useState<"token" | "link" | null>(null);
+  const [copied, setCopied] = useState<"token" | "id" | "link" | null>(null);
   const [rotateOpen, setRotateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  async function copy(text: string, kind: "token" | "link") {
+  async function copy(text: string, kind: "token" | "id" | "link") {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(kind);
@@ -203,6 +201,28 @@ export function ParticipantQr({
                 />
               </div>
 
+              {participant.ticketId && (
+                <div className="flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                      Ticket ID
+                    </p>
+                    <p className="font-mono text-lg font-semibold tracking-wider">
+                      {participant.ticketId}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="shrink-0"
+                    onClick={() => copy(participant.ticketId!, "id")}
+                  >
+                    {copied === "id" ? <Check /> : <Copy />}
+                    {copied === "id" ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+              )}
+
               <div className="flex w-full items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2">
                 <code className="truncate font-mono text-xs text-muted-foreground">
                   {participant.qrToken}
@@ -298,6 +318,7 @@ export function ParticipantQr({
           {[
             ["Status", participant.currentStatus ?? "—"],
             ["RSVP date", participant.rsvpedOn ?? "—"],
+            ["Ticket ID", participant.ticketId ?? "—"],
             ["Access", access.join(", ")],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4">
@@ -314,8 +335,9 @@ export function ParticipantQr({
           <DialogHeader>
             <DialogTitle>Rotate QR code?</DialogTitle>
             <DialogDescription>
-              A new code is generated and the old one stops working right away.
-              Anyone who saved the old ticket will need to download it again.
+              A new QR code and ticket ID are generated, and the old ones stop
+              working right away. Anyone who saved the old ticket will need to
+              download it again.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
