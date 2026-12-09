@@ -1,9 +1,17 @@
 "use client";
 
-import { useAuthActions, useAuthToken } from "@convex-dev/auth/react";
-import { Preloaded, usePreloadedQuery } from "convex/react";
+// Place at: components/Dashboard.tsx  (app/page.tsx stays as it is)
+
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { Preloaded, usePreloadedQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+
+import { Button } from "@/components/ui/button";
+import { ParticipantsManager } from "@/components/ParticipantsManager";
+
+import { LogOut, ScanLine, Upload } from "lucide-react";
 
 export function Dashboard({
   preloaded,
@@ -11,46 +19,57 @@ export function Dashboard({
   preloaded: Preloaded<typeof api.currentUser.loggedInUser>;
 }) {
   const user = usePreloadedQuery(preloaded);
-  const token = useAuthToken();
   const { signOut } = useAuthActions();
   const router = useRouter();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-4 text-2xl font-semibold text-gray-900">Home</h1>
+    <div className="min-h-dvh">
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-3">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold tracking-tight">
+              Dashboard
+            </h1>
+            <p className="truncate text-xs text-muted-foreground">
+              {user?.username ?? "…"}
+            </p>
+          </div>
 
-        <div className="space-y-3 text-sm text-gray-700">
-          <p>
-            Signed in as{" "}
-            <strong className="font-medium text-gray-900">
-              {user?.username ?? "(loading)"}
-            </strong>
-          </p>
-          <p>
-            User ID:{" "}
-            <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-800">
-              {user?.id ?? "…"}
-            </code>
-          </p>
-          <p className="text-gray-500">
-            Access token:{" "}
-            <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">
-              {token?.slice(0, 24) ?? "none"}…
-            </code>
-          </p>
+          {/* Icon-only on mobile, labels from sm up */}
+          <nav className="flex items-center gap-1.5">
+            <Button variant="outline" size="sm">
+              <Link href="/scan" aria-label="Open scanner">
+                <ScanLine />
+                <span className="hidden sm:inline">Scanner</span>
+              </Link>
+            </Button>
+
+            <Button variant="outline" size="sm">
+              <Link href="/participants/upload" aria-label="Import CSV">
+                <Upload />
+                <span className="hidden sm:inline">Import</span>
+              </Link>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Sign out"
+              onClick={async () => {
+                await signOut();
+                router.push("/signin");
+              }}
+            >
+              <LogOut />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
+          </nav>
         </div>
+      </header>
 
-        <button
-          onClick={async () => {
-            await signOut();
-            router.push("/signin");
-          }}
-          className="mt-6 w-full rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
-        >
-          Sign out
-        </button>
-      </div>
-    </main>
+      <main className="mx-auto w-full max-w-5xl px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5">
+        <ParticipantsManager />
+      </main>
+    </div>
   );
 }
