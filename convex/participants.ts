@@ -255,3 +255,56 @@ export const markCheckpointByQr = mutation({
     };
   },
 });
+
+// Append this to convex/participants.ts (it reuses the existing imports).
+
+/** Bulk inserts participants. Skips emails that already exist. */
+export const bulkAddParticipants = mutation({
+  args: {
+    participants: v.array(
+      v.object({
+        name: v.string(),
+        email: v.string(),
+        institute: v.optional(v.string()),
+        rsvp: v.boolean(),
+        rsvpedOn: v.optional(v.string()),
+      }),
+    ),
+  },
+  returns: v.object({
+    inserted: v.number(),
+    skipped: v.number(),
+  }),
+  handler: async (ctx, { participants }) => {
+    let inserted = 0;
+    let skipped = 0;
+
+    for (const p of participants) {
+      const email = p.email.trim().toLowerCase();
+
+      const existing = await ctx.db
+        .query("participants")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .first();
+
+      if (existing) {
+        skipped++;
+        continue;
+      }
+
+      await ctx.db.insert("participants", {
+        name: p.name.trim(),
+        email,
+        institute: p.institute?.trim() || undefined,
+        rsvp: p.rsvp,
+        rsvpedOn: p.rsvpedOn,
+        // Everyone gets full access
+        hasAccessTo: ["event", "food", "goodies"],
+        qrToken: crypto.randomUUID(),
+      });
+      inserted++;
+    }
+
+    return { inserted, skipped };
+  },
+});

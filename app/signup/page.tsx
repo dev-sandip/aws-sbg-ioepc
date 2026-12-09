@@ -13,7 +13,22 @@ export default function SignUp() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-
+  const isSignUEnabled = process.env.NEXT_PUBLIC_ENABLE_SIGNUP === "true";
+  if (!isSignUEnabled) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+        <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <h1 className="mb-6 text-2xl font-semibold text-gray-900">
+            Sign up is disabled
+          </h1>
+          <p className="text-sm text-gray-600">
+            Sign up is currently disabled. Please contact the event organizers
+            for assistance. Contact Sandip Sapkota (Technical Lead) at AWS SBG
+          </p>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
