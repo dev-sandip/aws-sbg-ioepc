@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+
 import {
   Table,
   TableBody,
@@ -11,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
 import {
   Card,
   CardContent,
@@ -19,9 +21,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Building2, KeyRound, QrCode, Users } from "lucide-react";
+
+import { Building2, KeyRound, QrCode, ScanLine, Users } from "lucide-react";
 
 export default function ParticipantsPage() {
   const participants = useQuery(api.participants.listParticipants);
@@ -46,11 +50,11 @@ export default function ParticipantsPage() {
             Participants
           </h1>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Manage registered attendees and view their QR passes.
+            Manage attendees, check-in progress, and QR passes.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {missingTokenCount > 0 && (
             <Button
               size="sm"
@@ -61,12 +65,21 @@ export default function ParticipantsPage() {
               Generate Missing ({missingTokenCount})
             </Button>
           )}
+
+          <Button size="sm">
+            <Link href="/scan">
+              <ScanLine className="mr-1.5 h-4 w-4" />
+              Open Scanner
+            </Link>
+          </Button>
+
           <Badge variant="secondary" className="shrink-0">
             {participants.length} total
           </Badge>
         </div>
       </div>
 
+      {/* Empty State */}
       {participants.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center sm:p-12">
           <p className="text-sm text-muted-foreground">
@@ -85,10 +98,12 @@ export default function ParticipantsPage() {
                       <CardTitle className="truncate text-base">
                         {participant.name}
                       </CardTitle>
+
                       <CardDescription className="truncate text-xs">
                         {participant.email}
                       </CardDescription>
                     </div>
+
                     <Badge
                       variant={participant.rsvp ? "default" : "outline"}
                       className="shrink-0"
@@ -98,7 +113,7 @@ export default function ParticipantsPage() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="space-y-2 pb-3 text-xs text-muted-foreground">
+                <CardContent className="space-y-2.5 pb-3 text-xs text-muted-foreground">
                   {participant.institute && (
                     <div className="flex items-center gap-2">
                       <Building2 className="h-3.5 w-3.5 shrink-0" />
@@ -106,18 +121,32 @@ export default function ParticipantsPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {participant.currentStatus && (
-                      <Badge variant="outline" className="font-normal">
-                        {participant.currentStatus}
-                      </Badge>
-                    )}
+                  {/* Sequential Progress Badges */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <Badge
+                      variant={participant.checkedInAt ? "default" : "outline"}
+                      className="text-[11px]"
+                    >
+                      Event {participant.checkedInAt ? "✓" : "—"}
+                    </Badge>
 
-                    {participant.hasAccessTo && (
-                      <Badge variant="secondary" className="capitalize">
-                        {participant.hasAccessTo}
-                      </Badge>
-                    )}
+                    <Badge
+                      variant={
+                        participant.foodClaimedAt ? "default" : "outline"
+                      }
+                      className="text-[11px]"
+                    >
+                      Food {participant.foodClaimedAt ? "✓" : "—"}
+                    </Badge>
+
+                    <Badge
+                      variant={
+                        participant.goodiesClaimedAt ? "default" : "outline"
+                      }
+                      className="text-[11px]"
+                    >
+                      Goodies {participant.goodiesClaimedAt ? "✓" : "—"}
+                    </Badge>
                   </div>
                 </CardContent>
 
@@ -155,22 +184,23 @@ export default function ParticipantsPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Institute</TableHead>
-
                   <TableHead>RSVP</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Access</TableHead>
+                  <TableHead>Checkpoints</TableHead>
                   <TableHead className="text-right">Ticket</TableHead>
                 </TableRow>
               </TableHeader>
+
               <TableBody>
                 {participants.map((participant) => (
                   <TableRow key={participant._id}>
                     <TableCell className="font-medium">
                       {participant.name}
                     </TableCell>
+
                     <TableCell className="text-muted-foreground">
                       {participant.email}
                     </TableCell>
+
                     <TableCell>{participant.institute ?? "—"}</TableCell>
 
                     <TableCell>
@@ -178,16 +208,38 @@ export default function ParticipantsPage() {
                         {participant.rsvp ? "Yes" : "No"}
                       </Badge>
                     </TableCell>
-                    <TableCell>{participant.currentStatus ?? "—"}</TableCell>
+
                     <TableCell>
-                      {participant.hasAccessTo ? (
-                        <Badge variant="secondary" className="capitalize">
-                          {participant.hasAccessTo}
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant={
+                            participant.checkedInAt ? "default" : "outline"
+                          }
+                          className="text-[11px]"
+                        >
+                          Event {participant.checkedInAt ? "✓" : "—"}
                         </Badge>
-                      ) : (
-                        "—"
-                      )}
+
+                        <Badge
+                          variant={
+                            participant.foodClaimedAt ? "default" : "outline"
+                          }
+                          className="text-[11px]"
+                        >
+                          Food {participant.foodClaimedAt ? "✓" : "—"}
+                        </Badge>
+
+                        <Badge
+                          variant={
+                            participant.goodiesClaimedAt ? "default" : "outline"
+                          }
+                          className="text-[11px]"
+                        >
+                          Goodies {participant.goodiesClaimedAt ? "✓" : "—"}
+                        </Badge>
+                      </div>
                     </TableCell>
+
                     <TableCell className="text-right">
                       {participant.rsvp ? (
                         <Button
