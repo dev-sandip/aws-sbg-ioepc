@@ -260,7 +260,7 @@ export default function ScannerPage() {
           </p>
         </div>
 
-        <Button asChild variant="outline" size="sm">
+        <Button variant="outline" size="sm">
           <Link href="/participants">Participants</Link>
         </Button>
       </div>
