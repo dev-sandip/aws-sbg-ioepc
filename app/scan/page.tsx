@@ -10,11 +10,19 @@ import { Html5Qrcode } from "html5-qrcode";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +34,7 @@ import {
   CheckCircle2,
   Gift,
   Keyboard,
+  Loader2,
   RotateCcw,
   TicketCheck,
   Utensils,
@@ -73,8 +82,10 @@ export default function ScannerPage() {
   const [scannedToken, setScannedToken] = useState<string | null>(null);
   const [manualToken, setManualToken] = useState("");
   const [showManual, setShowManual] = useState(false);
+
   const [cameraActive, setCameraActive] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
 
@@ -90,16 +101,19 @@ export default function ScannerPage() {
 
   const currentStation = STATIONS.find((s) => s.id === station)!;
 
-  // Process QR Code
+  // Process QR Code - exactly one mutation per scan
   async function processScan(rawToken: string) {
     const token = rawToken.trim();
 
-    if (!token) {
-      isProcessingRef.current = false;
-      setIsProcessing(false);
+    if (!token || isProcessingRef.current || scanResult) {
       return;
     }
 
+    // Lock immediately to prevent duplicate detections.
+    isProcessingRef.current = true;
+
+    setIsProcessing(true);
+    setCameraActive(false);
     setScannedToken(token);
     setScanResult(null);
 
@@ -109,17 +123,10 @@ export default function ScannerPage() {
         station,
       });
 
-      if (res.status === "already_claimed") {
-        setScanResult({
-          type: "warning",
-          message: res.message,
-        });
-      } else {
-        setScanResult({
-          type: "success",
-          message: res.message,
-        });
-      }
+      setScanResult({
+        type: res.status === "already_claimed" ? "warning" : "success",
+        message: res.message,
+      });
 
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(res.status === "success" ? 120 : [80, 60, 80]);
@@ -137,7 +144,6 @@ export default function ScannerPage() {
   }
 
   // Camera Scanner
-
   useEffect(() => {
     if (!cameraActive) return;
 
@@ -155,10 +161,22 @@ export default function ScannerPage() {
           aspectRatio: 1,
         },
         async (decodedText) => {
+          // Ignore every detection after the first one.
           if (isProcessingRef.current) return;
 
+          // Lock before doing anything asynchronous.
           isProcessingRef.current = true;
           setIsProcessing(true);
+
+          // Stop the camera immediately.
+          setCameraActive(false);
+
+          // Stop scanning before sending the API request.
+          try {
+            await scanner.stop();
+          } catch {
+            // Cleanup may already have stopped the scanner.
+          }
 
           await processScan(decodedText);
         },
@@ -183,25 +201,31 @@ export default function ScannerPage() {
 
       scannerRef.current = null;
     };
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, station]);
 
-  // Reset Scanner
+  // Reset and prepare for the next attendee
   function handleResetScan() {
     if (isProcessingRef.current) return;
 
     setScannedToken(null);
     setScanResult(null);
     setManualToken("");
+    setCameraError(null);
+
+    setCameraActive(true);
   }
 
   // Change Station
   function handleStationChange(newStation: Station) {
-    if (isProcessing) return;
+    if (isProcessingRef.current) return;
 
     setStation(newStation);
-    handleResetScan();
+
+    setScannedToken(null);
+    setScanResult(null);
+    setManualToken("");
+    setCameraError(null);
+    setCameraActive(true);
   }
 
   // Manual QR Submission
@@ -212,16 +236,21 @@ export default function ScannerPage() {
       return;
     }
 
-    isProcessingRef.current = true;
-    setIsProcessing(true);
-
     await processScan(manualToken);
   }
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 px-4 py-5">
-      {/* Top Bar */}
+  const dialogIcon =
+    scanResult?.type === "success" ? (
+      <CheckCircle2 className="h-7 w-7 text-emerald-600" />
+    ) : scanResult?.type === "warning" ? (
+      <AlertCircle className="h-7 w-7 text-amber-600" />
+    ) : (
+      <AlertCircle className="h-7 w-7 text-destructive" />
+    );
 
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 px-4 py-5">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold tracking-tight">Check-In Scanner</h1>
@@ -231,13 +260,12 @@ export default function ScannerPage() {
           </p>
         </div>
 
-        <Button variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm">
           <Link href="/participants">Participants</Link>
         </Button>
       </div>
 
       {/* Station Selector */}
-
       <div className="space-y-1.5">
         <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
           {STATIONS.map(({ id, step, label, icon: Icon }) => {
@@ -272,7 +300,6 @@ export default function ScannerPage() {
       </div>
 
       {/* Camera Viewfinder */}
-
       <Card className="overflow-hidden">
         <CardContent className="p-0">
           {cameraActive ? (
@@ -287,16 +314,24 @@ export default function ScannerPage() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 p-8 text-center">
-              <CameraOff className="h-8 w-8 text-muted-foreground" />
+              {isProcessing ? (
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              ) : (
+                <CameraOff className="h-8 w-8 text-muted-foreground" />
+              )}
 
               <p className="text-xs text-muted-foreground">
-                {cameraError ?? "Camera is paused."}
+                {isProcessing
+                  ? "Verifying attendee..."
+                  : (cameraError ?? "Camera paused. Ready for next scan.")}
               </p>
 
-              <Button size="sm" onClick={() => setCameraActive(true)}>
-                <Camera className="mr-2 h-4 w-4" />
-                Start Camera
-              </Button>
+              {!isProcessing && !scanResult && (
+                <Button size="sm" onClick={() => setCameraActive(true)}>
+                  <Camera className="mr-2 h-4 w-4" />
+                  Start Camera
+                </Button>
+              )}
             </div>
           )}
         </CardContent>
@@ -306,6 +341,7 @@ export default function ScannerPage() {
             type="button"
             variant="ghost"
             size="sm"
+            disabled={isProcessing || !!scanResult}
             onClick={() => setCameraActive((prev) => !prev)}
           >
             {cameraActive ? (
@@ -326,6 +362,7 @@ export default function ScannerPage() {
             variant="ghost"
             size="sm"
             onClick={() => setShowManual((prev) => !prev)}
+            disabled={isProcessing || !!scanResult}
           >
             <Keyboard className="mr-1.5 h-3.5 w-3.5" />
             Manual Code
@@ -334,7 +371,6 @@ export default function ScannerPage() {
       </Card>
 
       {/* Manual Token Entry */}
-
       {showManual && (
         <form onSubmit={handleManualSubmit} className="flex gap-2">
           <Input
@@ -342,136 +378,146 @@ export default function ScannerPage() {
             value={manualToken}
             onChange={(e) => setManualToken(e.target.value)}
             className="text-sm"
-            disabled={isProcessing}
+            disabled={isProcessing || !!scanResult}
           />
 
           <Button
             type="submit"
             size="sm"
-            disabled={!manualToken.trim() || isProcessing}
+            disabled={!manualToken.trim() || isProcessing || !!scanResult}
           >
             {isProcessing ? "Checking..." : "Verify"}
           </Button>
         </form>
       )}
 
-      {/* Scan Result */}
-
-      {scanResult && (
-        <Card
-          className={
-            scanResult.type === "success"
-              ? "border-emerald-500/60 bg-emerald-50/50 dark:bg-emerald-950/20"
-              : scanResult.type === "warning"
-                ? "border-amber-500/60 bg-amber-50/50 dark:bg-amber-950/20"
-                : "border-destructive/60 bg-destructive/10"
-          }
-        >
-          <CardHeader className="pb-2">
-            <div className="flex items-start gap-2.5">
-              {scanResult.type === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              ) : (
-                <AlertCircle
-                  className={`mt-0.5 h-5 w-5 shrink-0 ${
-                    scanResult.type === "warning"
-                      ? "text-amber-600"
-                      : "text-destructive"
-                  }`}
-                />
-              )}
-
-              <div className="min-w-0 flex-1">
-                <CardTitle className="text-sm">{scanResult.message}</CardTitle>
-
-                {liveParticipant && (
-                  <CardDescription className="mt-0.5 truncate text-xs">
-                    {liveParticipant.name} • {liveParticipant.email}
-                  </CardDescription>
-                )}
-              </div>
-            </div>
-          </CardHeader>
-
-          {/* Participant Details */}
-
-          {liveParticipant && (
-            <CardContent className="space-y-3 pb-3">
-              {liveParticipant.institute && (
-                <div className="space-y-1 text-xs text-muted-foreground">
-                  <p>
-                    <strong>Institute:</strong> {liveParticipant.institute}
-                  </p>
-                </div>
-              )}
-
-              {/* Three-Stage Progress */}
-
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  {
-                    label: "Event",
-                    completed: !!liveParticipant.checkedInAt,
-                  },
-                  {
-                    label: "Food",
-                    completed: !!liveParticipant.foodClaimedAt,
-                  },
-                  {
-                    label: "Goodies",
-                    completed: !!liveParticipant.goodiesClaimedAt,
-                  },
-                ].map((item, index) => (
-                  <div
-                    key={item.label}
-                    className={`rounded-md border px-2 py-2 text-center text-xs font-medium ${
-                      item.completed
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    <div>
-                      {index + 1}. {item.label}
-                    </div>
-
-                    <div className="mt-1">
-                      {item.completed ? (
-                        <CheckCircle2 className="mx-auto h-4 w-4" />
-                      ) : (
-                        "—"
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          )}
-
-          <CardFooter className="pt-0">
-            <Button
-              className="w-full"
-              onClick={handleResetScan}
-              variant="outline"
-              disabled={isProcessing}
-            >
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Scan Next Attendee
-            </Button>
-          </CardFooter>
-        </Card>
-      )}
-
-      {/* Initial Scanner Message */}
-
-      {!scanResult && (
-        <div className="py-4 text-center">
-          <p className="text-xs text-muted-foreground">
-            {isProcessing
-              ? "Verifying attendee..."
-              : "Point camera at attendee's QR code"}
-          </p>
+      {/* Processing Indicator */}
+      {isProcessing && (
+        <div className="flex items-center justify-center gap-2 rounded-lg border bg-muted/40 p-4">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          <p className="text-sm font-medium">Verifying attendee...</p>
         </div>
       )}
+
+      {/* Result Dialog */}
+      <Dialog
+        open={!!scanResult}
+        onOpenChange={(open) => {
+          if (!open && !isProcessingRef.current) {
+            handleResetScan();
+          }
+        }}
+      >
+        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl p-5 sm:p-6">
+          {scanResult && (
+            <>
+              <DialogHeader className="items-center text-center">
+                <div
+                  className={`mb-2 flex h-14 w-14 items-center justify-center rounded-full ${
+                    scanResult.type === "success"
+                      ? "bg-emerald-500/10"
+                      : scanResult.type === "warning"
+                        ? "bg-amber-500/10"
+                        : "bg-destructive/10"
+                  }`}
+                >
+                  {dialogIcon}
+                </div>
+
+                <DialogTitle className="text-lg">
+                  {scanResult.type === "success"
+                    ? "Check-In Successful"
+                    : scanResult.type === "warning"
+                      ? "Already Checked In"
+                      : "Verification Failed"}
+                </DialogTitle>
+
+                <DialogDescription className="text-sm">
+                  {scanResult.message}
+                </DialogDescription>
+              </DialogHeader>
+
+              {/* Participant Details */}
+              {liveParticipant ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl border bg-muted/30 p-3">
+                    <p className="font-semibold">{liveParticipant.name}</p>
+
+                    <p className="mt-0.5 break-all text-xs text-muted-foreground">
+                      {liveParticipant.email}
+                    </p>
+
+                    {liveParticipant.institute && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        <strong>Institute:</strong> {liveParticipant.institute}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Checkpoint Progress */}
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                      CHECKPOINT PROGRESS
+                    </p>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        {
+                          label: "Event",
+                          completed: !!liveParticipant.checkedInAt,
+                        },
+                        {
+                          label: "Food",
+                          completed: !!liveParticipant.foodClaimedAt,
+                        },
+                        {
+                          label: "Goodies",
+                          completed: !!liveParticipant.goodiesClaimedAt,
+                        },
+                      ].map((item, index) => (
+                        <div
+                          key={item.label}
+                          className={`rounded-lg border p-2 text-center ${
+                            item.completed
+                              ? "border-emerald-500/40 bg-emerald-500/10"
+                              : "bg-muted/30"
+                          }`}
+                        >
+                          <p className="text-[11px] font-medium">
+                            {index + 1}. {item.label}
+                          </p>
+
+                          <div className="mt-1 flex justify-center">
+                            {item.completed ? (
+                              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                            ) : (
+                              <span className="text-lg text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : scannedToken ? (
+                <p className="rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
+                  Participant details are unavailable. The QR code may be
+                  invalid.
+                </p>
+              ) : null}
+
+              <DialogFooter className="mt-2">
+                <Button className="h-11 w-full" onClick={handleResetScan}>
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Scan Next Attendee
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
