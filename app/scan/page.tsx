@@ -7,13 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Html5Qrcode } from "html5-qrcode";
 
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 
 import {
   Dialog,
@@ -46,6 +40,8 @@ type ScanResult = {
   type: "success" | "warning" | "error";
   message: string;
 };
+
+const REQUEST_TIMEOUT_MS = 10000;
 
 const STATIONS: {
   id: Station;
@@ -101,7 +97,8 @@ export default function ScannerPage() {
 
   const currentStation = STATIONS.find((s) => s.id === station)!;
 
-  // Process QR Code - exactly one mutation per scan
+  // Process QR Code - exactly one mutation per scan.
+  // This function is the ONLY place that takes the processing lock.
   async function processScan(rawToken: string) {
     const token = rawToken.trim();
 
@@ -117,11 +114,20 @@ export default function ScannerPage() {
     setScannedToken(token);
     setScanResult(null);
 
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
     try {
-      const res = await markCheckpoint({
-        qrToken: token,
-        station,
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error("Request timed out. Please try again.")),
+          REQUEST_TIMEOUT_MS,
+        );
       });
+
+      const res = await Promise.race([
+        markCheckpoint({ qrToken: token, station }),
+        timeout,
+      ]);
 
       setScanResult({
         type: res.status === "already_claimed" ? "warning" : "success",
@@ -138,6 +144,7 @@ export default function ScannerPage() {
           err instanceof Error ? err.message : "Failed to verify QR code.",
       });
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       isProcessingRef.current = false;
       setIsProcessing(false);
     }
@@ -148,6 +155,8 @@ export default function ScannerPage() {
     if (!cameraActive) return;
 
     let cancelled = false;
+    // Local flag: ignore extra frames that fire while the scanner is stopping.
+    let handled = false;
 
     const scanner = new Html5Qrcode("qr-reader");
     scannerRef.current = scanner;
@@ -161,17 +170,10 @@ export default function ScannerPage() {
           aspectRatio: 1,
         },
         async (decodedText) => {
-          // Ignore every detection after the first one.
-          if (isProcessingRef.current) return;
+          if (handled || isProcessingRef.current) return;
+          handled = true;
 
-          // Lock before doing anything asynchronous.
-          isProcessingRef.current = true;
-          setIsProcessing(true);
-
-          // Stop the camera immediately.
-          setCameraActive(false);
-
-          // Stop scanning before sending the API request.
+          // Stop the camera first. processScan takes the lock itself.
           try {
             await scanner.stop();
           } catch {
@@ -201,6 +203,7 @@ export default function ScannerPage() {
 
       scannerRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraActive, station]);
 
   // Reset and prepare for the next attendee
