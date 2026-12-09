@@ -221,10 +221,10 @@ export function PublicTicketLookup({
           ticket.ticketId ?? `#${ticket.qrToken.slice(0, 8).toUpperCase()}`
         }
         qrToken={ticket.qrToken}
-        date="14"
-        month="Jun"
+        date="19"
+        month="Dec"
         time="10:00 AM — 5:00 PM"
-        location="IOE Purwanchal Campus, Dharan"
+        location="Dharan Kitchen , Bargachhi Dharan Sunsari, Nepal"
       />
 
       <Button

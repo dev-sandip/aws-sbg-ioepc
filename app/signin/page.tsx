@@ -1,25 +1,61 @@
 "use client";
 
+// Place at: app/signin/page.tsx
+
 import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { AlertCircle, Cloud, Eye, EyeOff, Loader2 } from "lucide-react";
+
 export default function SignIn() {
   const { signIn, pending } = useSignInWithUsernamePassword(api.auth);
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-6 text-2xl font-semibold text-gray-900">Sign in</h1>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      {/* Brand */}
+      <div className="flex flex-col items-center gap-3 text-center">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-linear-to-b from-[#232F3E] to-[#131A22] shadow-sm">
+          <Cloud className="size-6 text-[#FF9900]" />
+        </div>
+        <div className="space-y-0.5">
+          <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            AWS Community Day Dharan
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Organizer sign in
+          </h1>
+        </div>
+      </div>
+
+      <Card className="w-full max-w-sm shadow-sm">
+        <CardHeader className="text-center">
+          <CardTitle className="text-base">Welcome back</CardTitle>
+          <CardDescription className="text-sm">
+            Sign in to manage participants and run the check-in desks.
+          </CardDescription>
+        </CardHeader>
 
         <form
-          className="space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
             setError(null);
@@ -52,71 +88,105 @@ export default function SignIn() {
             });
           }}
         >
-          <div>
-            <label
-              htmlFor="username"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
-              Username
-            </label>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              required
-              disabled={pending}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none disabled:bg-gray-100"
-            />
-          </div>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                name="username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+                disabled={pending}
+                className="h-11 text-base"
+              />
+            </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-              disabled={pending}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-gray-900 focus:outline-none disabled:bg-gray-100"
-            />
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  disabled={pending}
+                  className="h-11 pr-11 text-base"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute top-1/2 right-1 -translate-y-1/2 rounded-md p-2.5 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
+            </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+          </CardContent>
+
+          <CardFooter className="flex-col gap-4 pt-6">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              className="h-11 w-full"
             >
-              {error}
+              {pending && <Loader2 className="animate-spin" />}
+              {pending ? "Signing in…" : "Sign in"}
+            </Button>
+
+            <p className="text-center text-sm text-muted-foreground">
+              Don&apos;t have an account?{" "}
+              <Link
+                href="/signup"
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                Sign up
+              </Link>
             </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="w-full rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-          >
-            {pending ? "Logging in…" : "Log in"}
-          </button>
+          </CardFooter>
         </form>
+      </Card>
 
-        <p className="mt-4 text-center text-sm text-gray-600">
-          Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-medium text-gray-900 underline">
-            Sign up
-          </Link>
-        </p>
-      </div>
+      {/* Footer */}
+      <p className="text-center text-[11px] text-muted-foreground">
+        Proudly developed by{" "}
+        <a
+          href="https://www.dwaar.tech/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          Dwaar Tech
+        </a>
+        {" · "}
+        <Link href="/about" className="underline-offset-4 hover:underline">
+          About
+        </Link>
+      </p>
     </main>
   );
 }

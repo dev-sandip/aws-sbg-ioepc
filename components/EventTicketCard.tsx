@@ -89,7 +89,7 @@ export const EventTicketCard = forwardRef<HTMLDivElement, EventTicketCardProps>(
           {/* Left stub */}
           <div
             data-slot="event-ticket-card-cover"
-            className="relative flex w-[72px] shrink-0 flex-col items-center justify-between bg-gradient-to-b from-[#232F3E] via-[#1B2531] to-[#131A22] px-1.5 py-3 text-white min-[400px]:w-24 sm:w-28 sm:px-2 sm:py-4"
+            className="relative flex w-18 shrink-0 flex-col items-center justify-between bg-linear-to-b from-[#232F3E] via-[#1B2531] to-[#131A22] px-1.5 py-3 text-white min-[400px]:w-24 sm:w-28 sm:px-2 sm:py-4"
           >
             <div className="pointer-events-none absolute -top-8 -left-8 size-24 rounded-full bg-[#FF9900]/20 blur-xl" />
 
@@ -181,7 +181,7 @@ export const EventTicketCard = forwardRef<HTMLDivElement, EventTicketCardProps>(
                     value={qrToken}
                     size={68}
                     level="M"
-                    className="size-14 sm:size-[68px]"
+                    className="size-14 sm:size-17"
                   />
                 </div>
               )}
