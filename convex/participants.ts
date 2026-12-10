@@ -1,4 +1,4 @@
-// Place at: convex/participants.ts
+
 import { v } from "convex/values";
 import {
   mutation,
@@ -11,12 +11,8 @@ const accessFieldValidator = v.array(
   v.union(v.literal("food"), v.literal("goodies"), v.literal("event")),
 );
 
-// ---------------------------------------------------------------------------
-// Ticket ID helpers
-// Short, human-friendly, unique. Example: ACD-7K4M9Q
-// Alphabet skips look-alike characters (0, O, 1, I, L).
-// ---------------------------------------------------------------------------
-const TICKET_PREFIX = "ACD";
+
+const TICKET_PREFIX = "AWS";
 const TICKET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 function randomTicketId() {
@@ -41,7 +37,7 @@ async function generateUniqueTicketId(ctx: MutationCtx) {
   throw new Error("Could not generate a unique ticket ID. Please try again.");
 }
 
-/** Accepts "acd-7k4m9q", "7K4M9Q", "#7K4M9Q", "ACD7K4M9Q" and returns "ACD-7K4M9Q". */
+
 function normalizeTicketId(input: string) {
   const cleaned = input
     .trim()
@@ -307,6 +303,14 @@ export const markCheckpointByQr = mutation({
       throw new Error(`${participant.name} has not confirmed their RSVP.`);
     }
 
+    // Enforce access: a pass can only be used at the desks it grants.
+    const access = participant.hasAccessTo ?? ["event"];
+    if (!access.includes(station)) {
+      throw new Error(
+        `${participant.name} does not have ${station} access.`,
+      );
+    }
+
     const now = Date.now();
 
     // 1. Registration / Event Entry
@@ -333,7 +337,8 @@ export const markCheckpointByQr = mutation({
     }
 
     // Require Event Registration before Food or Goodies
-    if (!participant.checkedInAt) {
+    // (only when the pass includes event access, otherwise they could never claim)
+    if (access.includes("event") && !participant.checkedInAt) {
       throw new Error(
         `${participant.name} has not registered at the Event desk yet.`,
       );
