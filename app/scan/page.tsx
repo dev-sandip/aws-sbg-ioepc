@@ -344,7 +344,7 @@ export default function ScannerPage() {
           </p>
         </div>
 
-        <Button variant="ghost" size="icon" asChild>
+        <Button variant="ghost" size="icon">
           <Link href="/" aria-label="Back to dashboard">
             <ArrowLeft />
           </Link>
