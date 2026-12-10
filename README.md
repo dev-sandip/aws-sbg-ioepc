@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AWS Community Day Dharan Check-in
 
-## Getting Started
+Event participant management and check-in for AWS Community Day Dharan, organized by the AWS Student Builder Group at IOE Purwanchal Campus.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Manage participants and import them in bulk from CSV.
+- Provide participant QR passes and human-readable ticket IDs.
+- Scan a QR code or enter a ticket ID to check in participants.
+- Track the event, food, and goodies checkpoints. Event registration is required before food or goodies can be claimed.
+- Sign in and manage the event dashboard.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Requirements
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- [Bun](https://bun.sh/) (the package manager used by this project).
+- A [Convex](https://convex.dev/) deployment.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Setup
 
-## Learn More
+1. Install dependencies:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   bun install
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. Configure a Convex deployment and its authentication using the [Convex Auth setup guide](https://labs.convex.dev/auth). Set these values in `.env.local`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```dotenv
+   NEXT_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
+   NEXT_PUBLIC_SITE_URL=http://localhost:8096
+   ```
 
-## Deploy on Vercel
+   Use your deployment's Convex URL for `NEXT_PUBLIC_CONVEX_URL`. Set `NEXT_PUBLIC_SITE_URL` to the URL where the app is served; for local development, the default port is `8096`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Start the Convex development deployment in one terminal:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   bunx convex dev
+   ```
+
+4. Start the app in another terminal:
+
+   ```bash
+   bun run dev
+   ```
+
+5. Open [http://localhost:8096](http://localhost:8096).
+
+## Using the app
+
+- Create an account at `/signup`, then sign in at `/signin`.
+- Manage participants from the dashboard or `/participants`.
+- Import participants at `/participants/upload`. CSV files require `name` and `email`; `institute`, `rsvp`, and `rsvpedOn` are optional. Rows with invalid or duplicate email addresses are skipped. When the RSVP column is omitted or empty, RSVP defaults to confirmed.
+- Open `/scan` to choose the Event, Food, or Goodies desk and scan a participant QR code or enter their ticket ID. Participants must have confirmed their RSVP and check in at the Event desk before using the Food or Goodies desks.
+- Participant ticket pages are available at `/ticket/[id]`.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `bun run dev` | Start the development server on port `8096`. |
+| `bun run build` | Build the production app. |
+| `bun run start` | Serve the production build. |
+| `bun run lint` | Run ESLint. |
