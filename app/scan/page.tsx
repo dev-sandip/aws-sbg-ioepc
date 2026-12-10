@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import { Html5Qrcode } from "html5-qrcode";
 
@@ -31,16 +32,70 @@ import {
   Keyboard,
   Loader2,
   RotateCcw,
+  ShieldAlert,
   TicketCheck,
   Utensils,
 } from "lucide-react";
 
 type Station = "event" | "food" | "goodies";
 
+type ScanErrorCode =
+  "NOT_FOUND" | "NO_RSVP" | "NO_ACCESS" | "NOT_CHECKED_IN" | "UNKNOWN";
+
 type ScanResult = {
   type: "success" | "warning" | "error";
   message: string;
+  code?: ScanErrorCode;
 };
+
+const KNOWN_ERROR_CODES: ScanErrorCode[] = [
+  "NOT_FOUND",
+  "NO_RSVP",
+  "NO_ACCESS",
+  "NOT_CHECKED_IN",
+];
+
+const ERROR_TITLES: Record<ScanErrorCode, string> = {
+  NOT_FOUND: "Invalid Code",
+  NO_RSVP: "RSVP Not Confirmed",
+  NO_ACCESS: "Access Denied",
+  NOT_CHECKED_IN: "Check-In Required",
+  UNKNOWN: "Verification Failed",
+};
+
+// Turns anything thrown by the mutation into a clean, user-safe message.
+function parseScanError(err: unknown): {
+  code: ScanErrorCode;
+  message: string;
+} {
+  if (err instanceof ConvexError) {
+    const data = err.data as unknown;
+
+    if (typeof data === "string") {
+      return { code: "UNKNOWN", message: data };
+    }
+
+    if (data && typeof data === "object") {
+      const { code, message } = data as { code?: string; message?: string };
+      return {
+        code: KNOWN_ERROR_CODES.includes(code as ScanErrorCode)
+          ? (code as ScanErrorCode)
+          : "UNKNOWN",
+        message: message ?? "Verification failed.",
+      };
+    }
+  }
+
+  if (err instanceof Error && err.message.startsWith("Request timed out")) {
+    return { code: "UNKNOWN", message: err.message };
+  }
+
+  // Raw Convex/network errors contain request IDs and stack text; hide them.
+  return {
+    code: "UNKNOWN",
+    message: "Could not reach the server. Check your connection and try again.",
+  };
+}
 
 const REQUEST_TIMEOUT_MS = 10000;
 
@@ -139,10 +194,13 @@ export default function ScannerPage() {
         navigator.vibrate(res.status === "success" ? 120 : [80, 60, 80]);
       }
     } catch (err) {
-      setScanResult({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to verify code.",
-      });
+      const { code, message } = parseScanError(err);
+
+      setScanResult({ type: "error", code, message });
+
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(200);
+      }
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
       isProcessingRef.current = false;
@@ -247,9 +305,32 @@ export default function ScannerPage() {
       <CheckCircle2 className="h-7 w-7 text-emerald-600" />
     ) : scanResult?.type === "warning" ? (
       <AlertCircle className="h-7 w-7 text-amber-600" />
+    ) : scanResult?.code === "NO_ACCESS" ? (
+      <ShieldAlert className="h-7 w-7 text-destructive" />
+    ) : scanResult?.code === "NOT_CHECKED_IN" ? (
+      <AlertCircle className="h-7 w-7 text-amber-600" />
     ) : (
       <AlertCircle className="h-7 w-7 text-destructive" />
     );
+
+  const dialogTitle = !scanResult
+    ? ""
+    : scanResult.type === "success"
+      ? station === "event"
+        ? "Check-In Successful"
+        : "Marked as Claimed"
+      : scanResult.type === "warning"
+        ? station === "event"
+          ? "Already Checked In"
+          : "Already Claimed"
+        : ERROR_TITLES[scanResult.code ?? "UNKNOWN"];
+
+  const dialogTone =
+    scanResult?.type === "success"
+      ? "bg-emerald-500/10"
+      : scanResult?.type === "warning" || scanResult?.code === "NOT_CHECKED_IN"
+        ? "bg-amber-500/10"
+        : "bg-destructive/10";
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-5">
@@ -263,7 +344,7 @@ export default function ScannerPage() {
           </p>
         </div>
 
-        <Button variant="ghost" size="icon">
+        <Button variant="ghost" size="icon" asChild>
           <Link href="/" aria-label="Back to dashboard">
             <ArrowLeft />
           </Link>
@@ -422,24 +503,12 @@ export default function ScannerPage() {
             <>
               <DialogHeader className="items-center text-center">
                 <div
-                  className={`mb-2 flex h-14 w-14 items-center justify-center rounded-full ${
-                    scanResult.type === "success"
-                      ? "bg-emerald-500/10"
-                      : scanResult.type === "warning"
-                        ? "bg-amber-500/10"
-                        : "bg-destructive/10"
-                  }`}
+                  className={`mb-2 flex h-14 w-14 items-center justify-center rounded-full ${dialogTone}`}
                 >
                   {dialogIcon}
                 </div>
 
-                <DialogTitle className="text-lg">
-                  {scanResult.type === "success"
-                    ? "Check-In Successful"
-                    : scanResult.type === "warning"
-                      ? "Already Checked In"
-                      : "Verification Failed"}
-                </DialogTitle>
+                <DialogTitle className="text-lg">{dialogTitle}</DialogTitle>
 
                 <DialogDescription className="text-sm">
                   {scanResult.message}
@@ -461,6 +530,34 @@ export default function ScannerPage() {
                         <strong>Institute:</strong> {liveParticipant.institute}
                       </p>
                     )}
+                  </div>
+
+                  {/* Access */}
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                      ACCESS
+                    </p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {(["event", "food", "goodies"] as Station[]).map((s) => {
+                        const allowed = (
+                          liveParticipant.hasAccessTo ?? ["event"]
+                        ).includes(s);
+
+                        return (
+                          <span
+                            key={s}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+                              allowed
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
+                                : "text-muted-foreground line-through"
+                            }`}
+                          >
+                            {s}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Checkpoint Progress */}

@@ -1,5 +1,5 @@
-
-import { v } from "convex/values";
+// Place at: convex/participants.ts
+import { ConvexError, v } from "convex/values";
 import {
   mutation,
   query,
@@ -11,8 +11,22 @@ const accessFieldValidator = v.array(
   v.union(v.literal("food"), v.literal("goodies"), v.literal("event")),
 );
 
+// ---------------------------------------------------------------------------
+// Structured scan errors. ConvexError data reaches the client intact in
+// production (plain Error messages get replaced by "Server Error").
+// ---------------------------------------------------------------------------
+type ScanErrorCode = "NOT_FOUND" | "NO_RSVP" | "NO_ACCESS" | "NOT_CHECKED_IN";
 
-const TICKET_PREFIX = "AWS";
+function scanError(code: ScanErrorCode, message: string): never {
+  throw new ConvexError({ code, message });
+}
+
+// ---------------------------------------------------------------------------
+// Ticket ID helpers
+// Short, human-friendly, unique. Example: ACD-7K4M9Q
+// Alphabet skips look-alike characters (0, O, 1, I, L).
+// ---------------------------------------------------------------------------
+const TICKET_PREFIX = "ACD";
 const TICKET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 function randomTicketId() {
@@ -37,7 +51,7 @@ async function generateUniqueTicketId(ctx: MutationCtx) {
   throw new Error("Could not generate a unique ticket ID. Please try again.");
 }
 
-
+/** Accepts "acd-7k4m9q", "7K4M9Q", "#7K4M9Q", "ACD7K4M9Q" and returns "ACD-7K4M9Q". */
 function normalizeTicketId(input: string) {
   const cleaned = input
     .trim()
@@ -296,18 +310,19 @@ export const markCheckpointByQr = mutation({
     const participant = await findByCode(ctx, qrToken);
 
     if (!participant) {
-      throw new Error("Invalid code: participant not found.");
+      scanError("NOT_FOUND", "No participant matches this code.");
     }
 
     if (!participant.rsvp) {
-      throw new Error(`${participant.name} has not confirmed their RSVP.`);
+      scanError("NO_RSVP", `${participant.name} has not confirmed their RSVP.`);
     }
 
     // Enforce access: a pass can only be used at the desks it grants.
     const access = participant.hasAccessTo ?? ["event"];
     if (!access.includes(station)) {
-      throw new Error(
-        `${participant.name} does not have ${station} access.`,
+      scanError(
+        "NO_ACCESS",
+        `${participant.name} does not have ${station} access. Their pass covers: ${access.join(", ")}.`,
       );
     }
 
@@ -339,7 +354,8 @@ export const markCheckpointByQr = mutation({
     // Require Event Registration before Food or Goodies
     // (only when the pass includes event access, otherwise they could never claim)
     if (access.includes("event") && !participant.checkedInAt) {
-      throw new Error(
+      scanError(
+        "NOT_CHECKED_IN",
         `${participant.name} has not registered at the Event desk yet.`,
       );
     }
